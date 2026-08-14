@@ -17,6 +17,7 @@ use tempfile::TempDir;
 
 struct TempEnv {
     dir: TempDir,
+    symlink_error: Option<String>,
 }
 
 impl TempEnv {
@@ -68,13 +69,20 @@ impl TempEnv {
             }
         }
 
-        symlink(
+        let symlink_error = symlink(
             tmpdir.path().join("test/alpha"),
             tmpdir.path().join("test/link"),
         )
-        .unwrap();
+        .err()
+        .map(|err| err.to_string());
+        if let Some(err) = &symlink_error {
+            eprintln!("symlink-dependent coverage unavailable: {err}");
+        }
 
-        Self { dir: tmpdir }
+        Self {
+            dir: tmpdir,
+            symlink_error,
+        }
     }
 
     fn resolve_query(&self, query: &str) -> Vec<PathBuf> {
@@ -88,6 +96,10 @@ impl TempEnv {
             return abs_path;
         }
         self.dir.path().to_path_buf().join(path)
+    }
+
+    fn symlinks_available(&self) -> bool {
+        self.symlink_error.is_none()
     }
 }
 
@@ -238,6 +250,13 @@ fn test_real_paths() {
 #[test]
 fn test_symlinks() {
     let env = TempEnv::new();
+    if !env.symlinks_available() {
+        eprintln!(
+            "skipping symlink assertions because symlink creation failed: {}",
+            env.symlink_error.as_deref().unwrap_or("unknown error")
+        );
+        return;
+    }
 
     assert_eq!(
         env.resolve_query("test link beta"),
