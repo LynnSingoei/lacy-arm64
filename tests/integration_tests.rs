@@ -106,6 +106,12 @@ impl TempEnv {
 #[test]
 fn test_absolute() {
     let env = TempEnv::new();
+    #[cfg(windows)]
+    assert_eq!(
+        env.resolve_query("/"),
+        vec![env.dir.path().ancestors().last().unwrap().to_path_buf()]
+    );
+    #[cfg(not(windows))]
     assert_eq!(env.resolve_query("/"), vec![env.abs_path("/")]);
 }
 
@@ -272,6 +278,37 @@ fn test_symlinks() {
             env.abs_path("test/alpha/beta/gamma3"),
             env.abs_path("test/link/beta/gamma3")
         ]
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn test_windows_backslash_queries() {
+    let env = TempEnv::new();
+
+    assert_eq!(
+        env.resolve_query(r"test\alph\alp"),
+        env.resolve_query("test/alph/alp")
+    );
+    assert_eq!(
+        env.resolve_query(r"tst\eps\bta\om9\0"),
+        vec![env.abs_path("test/epsilon/beta/omega9/alpha0")]
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn test_windows_absolute_drive_query() {
+    let env = TempEnv::new();
+    let test_dir = env.abs_path("test").canonicalize().unwrap();
+    let query = format!(r"{}\alpha\beta\del6", test_dir.display());
+
+    assert_eq!(
+        env.resolve_query(&query),
+        vec![env
+            .abs_path("test/alpha/beta/delta6")
+            .canonicalize()
+            .unwrap()]
     );
 }
 
