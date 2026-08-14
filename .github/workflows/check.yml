@@ -54,8 +54,8 @@ jobs:
             os: windows-latest
             run-tests: true
           - target: aarch64-pc-windows-msvc
-            os: windows-latest
-            run-tests: false
+            os: windows-11-arm
+            run-tests: true
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

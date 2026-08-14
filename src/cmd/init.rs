@@ -83,4 +83,17 @@ mod tests {
             .add_template("powershell", include_str!("../../templates/powershell.ps1"))
             .unwrap();
     }
+
+    #[test]
+    fn test_powershell_trims_both_root_prefixes() {
+        let config = super::shell_config(
+            "powershell",
+            &"builtin cd".to_string(),
+            &"y".to_string(),
+            None,
+        )
+        .unwrap();
+
+        assert!(config.contains(r"$FullQuery = $RawQuery.TrimStart('\', '/')"));
+    }
 }

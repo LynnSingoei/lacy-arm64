@@ -96,6 +96,11 @@ fn take_windows_root(query: &mut String) -> Option<PathBuf> {
 
 impl Query {
     pub fn results(&self, cwd: &Path) -> Vec<PathBuf> {
+        #[cfg(windows)]
+        if let Some(local_query) = self.local_query_if_windows_root_missing(cwd) {
+            return Query::from(local_query).results(cwd);
+        }
+
         let Some(start_dir) = Directory::try_from(cwd).ok() else {
             return vec![];
         };
@@ -133,6 +138,27 @@ impl Query {
 
     pub fn parts(&self) -> &Vec<QueryPart> {
         &self.parts
+    }
+
+    #[cfg(windows)]
+    fn local_query_if_windows_root_missing(&self, cwd: &Path) -> Option<String> {
+        let trimmed = self.query.trim();
+        if !(trimmed.starts_with('/') || trimmed.starts_with('\\'))
+            || trimmed.starts_with("//")
+            || trimmed.starts_with(r"\\")
+            || trimmed == "/"
+            || trimmed == r"\"
+        {
+            return None;
+        }
+
+        let relative_query = trimmed.trim_start_matches(['/', '\\']);
+        let drive_root = cwd.ancestors().last()?;
+        if drive_root.join(relative_query).is_dir() {
+            return None;
+        }
+
+        Some(relative_query.to_string())
     }
 }
 

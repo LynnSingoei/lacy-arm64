@@ -12,7 +12,7 @@ function {{lacy_cmd}} {
     # If C:\[string] doesn't exist, remove the slash so Lacy searches locally.
     if ($RawQuery.StartsWith('\') -or $RawQuery.StartsWith('/')) {
         if (-not (Test-Path -Path $RawQuery -PathType Container)) {
-            $FullQuery = $RawQuery.TrimStart('\')
+            $FullQuery = $RawQuery.TrimStart('\', '/')
         } else {
             $FullQuery = $RawQuery
         }

@@ -312,6 +312,19 @@ fn test_windows_absolute_drive_query() {
     );
 }
 
+#[cfg(windows)]
+#[test]
+fn test_windows_missing_root_slash_stays_local() {
+    let env = TempEnv::new();
+    let local_name = format!("lacy-local-only-{}", std::process::id());
+    fs::create_dir(env.abs_path(&local_name)).unwrap();
+
+    assert_eq!(
+        env.resolve_query(&format!("/{local_name}")),
+        vec![env.abs_path(&local_name)]
+    );
+}
+
 #[test]
 fn test_dots() {
     let env = TempEnv::new();
