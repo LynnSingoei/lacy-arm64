@@ -1,4 +1,7 @@
-use std::{env::home_dir, path::PathBuf};
+use std::{
+    env::home_dir,
+    path::{Path, PathBuf},
+};
 
 use crate::directory::{scored_directories, sub_directories, Directory, ScoredDirectory};
 
@@ -12,6 +15,10 @@ pub enum QueryPart {
 
     /// /
     Root,
+
+    /// C:\ or \\server\share\
+    #[cfg(windows)]
+    WindowsRoot(PathBuf),
 
     /// - (one or more dashes)
     Skip(u32),
@@ -48,8 +55,17 @@ impl QueryPart {
                 vec![dir]
             }
             QueryPart::Root => {
-                let Ok(dir) = Directory::try_from(PathBuf::from("/").as_path()) else {
+                let root = root_for(dirs).unwrap_or_else(|| PathBuf::from("/"));
+                let Ok(dir) = Directory::try_from(root.as_path()) else {
                     eprintln!("Couldn't create Directory from root!");
+                    return vec![];
+                };
+                vec![dir]
+            }
+            #[cfg(windows)]
+            QueryPart::WindowsRoot(root) => {
+                let Ok(dir) = Directory::try_from(root.as_path()) else {
+                    eprintln!("Couldn't create Directory from Windows root!");
                     return vec![];
                 };
                 vec![dir]
@@ -110,6 +126,11 @@ impl QueryPart {
             }
         }
     }
+}
+
+fn root_for(dirs: &[Directory]) -> Option<PathBuf> {
+    dirs.first()
+        .and_then(|dir| dir.location().ancestors().last().map(Path::to_path_buf))
 }
 
 #[cfg(test)]

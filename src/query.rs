@@ -20,6 +20,12 @@ impl From<String> for Query {
                 parts: vec![],
             };
         }
+        #[cfg(windows)]
+        let windows_root = take_windows_root(&mut enhanced_query);
+        #[cfg(windows)]
+        {
+            enhanced_query = enhanced_query.replace('\\', "/");
+        }
         if enhanced_query.starts_with('/') {
             enhanced_query = format!("##ROOT## {}", enhanced_query.strip_prefix("/").unwrap());
         }
@@ -31,21 +37,60 @@ impl From<String> for Query {
             .replace(' ', "/")
             .replace("//", "/");
 
-        let query_parts: Vec<QueryPart> = enhanced_query
-            .split('/')
-            .map(|part| {
-                if part == "##ROOT##" {
-                    return QueryPart::Root;
-                }
-                QueryPart::from(part)
-            })
-            .collect();
+        let mut query_parts: Vec<QueryPart> = if enhanced_query.is_empty() {
+            vec![]
+        } else {
+            enhanced_query
+                .split('/')
+                .map(|part| {
+                    if part == "##ROOT##" {
+                        return QueryPart::Root;
+                    }
+                    QueryPart::from(part)
+                })
+                .collect()
+        };
+
+        #[cfg(windows)]
+        if let Some(root) = windows_root {
+            query_parts.insert(0, QueryPart::WindowsRoot(root));
+        }
 
         Self {
             query,
             parts: query_parts,
         }
     }
+}
+
+#[cfg(windows)]
+fn take_windows_root(query: &mut String) -> Option<PathBuf> {
+    let mut chars = query.chars();
+    let drive = chars.next()?;
+    if drive.is_ascii_alphabetic()
+        && chars.next() == Some(':')
+        && matches!(chars.next(), Some('\\' | '/'))
+    {
+        let root = PathBuf::from(format!("{}:\\", drive.to_ascii_uppercase()));
+        *query = query[3..].trim_start_matches(['\\', '/']).to_string();
+        return Some(root);
+    }
+
+    if query.starts_with(r"\\") || query.starts_with("//") {
+        let normalized = query.replace('/', r"\");
+        let mut parts = normalized.trim_start_matches('\\').split('\\');
+        let (Some(server), Some(share)) = (parts.next(), parts.next()) else {
+            return None;
+        };
+        if server.is_empty() || share.is_empty() {
+            return None;
+        }
+        let root = PathBuf::from(format!(r"\\{}\{}\", server, share));
+        *query = parts.collect::<Vec<_>>().join("/");
+        return Some(root);
+    }
+
+    None
 }
 
 impl Query {
@@ -148,6 +193,37 @@ mod tests {
         assert_eq!(
             &vec![QueryPart::Tilde],
             Query::from(String::from("~ ..")).parts()
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn test_windows_query_creation() {
+        assert_eq!(
+            &vec![
+                QueryPart::Text(String::from("foo")),
+                QueryPart::Text(String::from("bar")),
+            ],
+            Query::from(String::from(r"foo\bar")).parts()
+        );
+        assert_eq!(
+            Query::from(String::from("foo bar")).parts(),
+            Query::from(String::from("foo/bar")).parts()
+        );
+        assert_eq!(
+            &vec![
+                QueryPart::WindowsRoot(PathBuf::from(r"C:\")),
+                QueryPart::Text(String::from("Users")),
+                QueryPart::Text(String::from("name")),
+            ],
+            Query::from(String::from(r"C:\Users\name")).parts()
+        );
+        assert_eq!(
+            &vec![
+                QueryPart::WindowsRoot(PathBuf::from(r"\\server\share\")),
+                QueryPart::Text(String::from("folder")),
+            ],
+            Query::from(String::from(r"\\server\share\folder")).parts()
         );
     }
 }
