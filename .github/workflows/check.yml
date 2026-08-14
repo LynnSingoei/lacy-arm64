@@ -36,27 +36,43 @@ jobs:
         include:
           - target: x86_64-apple-darwin
             os: macos-latest
+            run-tests: true
           - target: aarch64-apple-darwin
             os: macos-latest
+            run-tests: true
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
+            run-tests: true
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
+            run-tests: true
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            run-tests: true
+          - target: aarch64-pc-windows-msvc
+            os: windows-latest
+            run-tests: false
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - run: cargo fetch
+      - name: cargo check target
+        run: cargo check --target ${{ matrix.target }}
       - name: cargo test build
+        if: ${{ matrix.run-tests }}
         run: cargo build --tests --release
       - name: cargo test
+        if: ${{ matrix.run-tests }}
         shell: bash
         run: cargo test --release
       - name: detects powershell
-        if: ${{ matrix.os != 'macos-14' }}
+        if: ${{ matrix.run-tests && matrix.os != 'macos-14' }}
         shell: pwsh
         run: cargo test --release -- --ignored is_powershell_true
       - name: doesn't detect powershell
-        if: ${{ matrix.os != 'macos-14' }}
+        if: ${{ matrix.run-tests && matrix.os != 'macos-14' }}
         shell: bash
         run: cargo test --release -- --ignored is_powershell_false
