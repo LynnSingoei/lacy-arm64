@@ -37,6 +37,7 @@ impl From<String> for Query {
             .replace(' ', "/")
             .replace("//", "/");
 
+        #[cfg_attr(not(windows), allow(unused_mut))]
         let mut query_parts: Vec<QueryPart> = if enhanced_query.is_empty() {
             vec![]
         } else {

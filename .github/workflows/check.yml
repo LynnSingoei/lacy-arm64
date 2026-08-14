@@ -14,6 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
       - uses: Swatinem/rust-cache@v2
 
       # make sure all code has been formatted with rustfmt
@@ -26,6 +28,8 @@ jobs:
       - run: cargo fetch
       - name: cargo clippy
         run: cargo clippy --all-targets -- -D warnings
+      - name: cargo clippy linux target
+        run: cargo clippy --target x86_64-unknown-linux-gnu --all-targets -- -D warnings
 
   test:
     name: Test
