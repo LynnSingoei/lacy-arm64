@@ -6,7 +6,19 @@ use std::{
 use crate::fuzzy::fuzzy_match_score;
 
 pub fn get_current_directory() -> PathBuf {
-    env::current_dir().unwrap_or(PathBuf::from("/"))
+    env::current_dir().unwrap_or_else(|_| current_directory_fallback())
+}
+
+#[cfg(windows)]
+fn current_directory_fallback() -> PathBuf {
+    env::var("SystemDrive")
+        .map(|drive| PathBuf::from(format!("{drive}\\")))
+        .unwrap_or_else(|_| PathBuf::from(r"C:\"))
+}
+
+#[cfg(not(windows))]
+fn current_directory_fallback() -> PathBuf {
+    PathBuf::from("/")
 }
 
 /// Returns all directories for the given path

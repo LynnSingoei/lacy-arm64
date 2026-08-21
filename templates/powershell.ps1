@@ -5,14 +5,14 @@ function {{lacy_cmd}} {
         $QueryParts
     )
     
-    # Join parts and normalize slashes
-    $RawQuery = "$QueryParts" -replace '/', '\'
+    # Join parts without rewriting separators; lacy accepts both / and \ on Windows.
+    $RawQuery = "$QueryParts"
     
     # If the query starts with a slash, check if it's a real root folder.
     # If C:\[string] doesn't exist, remove the slash so Lacy searches locally.
-    if ($RawQuery.StartsWith('\')) {
+    if ($RawQuery.StartsWith('\') -or $RawQuery.StartsWith('/')) {
         if (-not (Test-Path -Path $RawQuery -PathType Container)) {
-            $FullQuery = $RawQuery.TrimStart('\')
+            $FullQuery = $RawQuery.TrimStart('\', '/')
         } else {
             $FullQuery = $RawQuery
         }
